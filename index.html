@@ -175,9 +175,9 @@ body.leaving :is(#app,footer){opacity:0}
 .open .menu .big a{opacity:1;transform:none;transition:opacity .7s var(--ease),transform .9s var(--ease);transition-delay:calc(.15s + var(--i)*.07s)}
 .menu .stack{opacity:0}
 .open .menu .stack{opacity:1;transition:opacity .8s .4s}
-.card{overflow:hidden;height:110vh;height:110svh}
+.card{height:110vh;height:110svh}
 .card:hover{opacity:1}
-.card .bg{position:absolute;inset:-30px;filter:blur(12px) brightness(.55);will-change:transform}
+.card .bg{position:absolute;inset:0;overflow:hidden;will-change:transform}
 .card .bg>*,.card .th>*{width:100%;height:100%;object-fit:cover}
 .card .fix{position:fixed;top:0;left:0;right:0;height:100vh;height:100svh;padding:0 var(--pad);display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
 .card h2{font-size:clamp(44px,6.3vw,120px)}
@@ -185,7 +185,7 @@ body.leaving :is(#app,footer){opacity:0}
 .card p{text-align:right}
 /* обложки увеличены, как в оригинале */
 .th>*,.cover>*{scale:1.4}
-.card .bg>*{scale:1.31}
+.card .bg>*{scale:1.31;filter:blur(9px) brightness(.55)}
 #cur{position:fixed;left:0;top:0;z-index:15;pointer-events:none;background:#0009;padding:2px 6px;font-size:14px;opacity:0;transition:opacity .25s}
 #cur.on{opacity:1}
 @media(hover:none){#cur{display:none}}
@@ -223,30 +223,41 @@ form button:focus-visible{outline:2px solid #fff}
 footer{margin:0 var(--pad);border-top:1px solid var(--line);padding:20px 0 28px;display:grid;grid-template-columns:3fr 1fr 1fr;gap:28px 0}
 footer p a,.stack a{display:block}
 
+/* параллакс силами браузера: не дёргается на телефоне */
+@supports(animation-timeline:view()){
+  .card .bg{animation:drift linear both;animation-timeline:view()}
+  .cover>*{animation:sink linear both;animation-timeline:scroll(root);animation-range:0 100vh}
+}
+@keyframes drift{from{transform:translateY(-23svh)}to{transform:translateY(25.3svh)}}
+@keyframes sink{to{transform:translateY(16.6vh)}}
+@media(hover:none){a:hover{opacity:1}}
+
 @media(max-width:809px){
   .menu .panel{width:100%;padding:100px var(--pad) 40px;gap:60px}
-  .hero .fix{grid-template-columns:1fr;align-content:end;gap:44px}
-  .hero .big{font-size:min(17vw,120px)}
-  .hero .mask+.mask{margin-left:1.35em}
+  .hero .fix{grid-template-columns:1fr;align-content:end;gap:40px;padding-top:80px}
+  .hero,.hero .fix{height:max(80vh,540px);height:max(80svh,540px)}
+  .hero .big{font-size:min(72px,19vw);padding-bottom:0}
+  .hero .mask+.mask{margin-left:48px}
   .slides{width:120px;height:150px}
   .card .fix{grid-template-columns:1fr;align-content:center;justify-items:center;gap:22px}
   .card .th{width:69vw}
   .card h2{font-size:48px}
   .card p{display:none}
-  .grid{grid-template-columns:1fr;gap:36px;padding-top:100px}
-  .head{padding-top:110px}
+  .grid{grid-template-columns:1fr;gap:48px;padding-top:75px}
+  .head{padding-top:112px;padding-bottom:24px}
+  .head h1,.contact h1{font-size:48px}
   .head .dim{display:none}
   .cover{height:auto;aspect-ratio:3/2}
+  .card{height:100vh;height:100svh}
   .info{grid-template-columns:1fr;gap:50px;padding:36px var(--pad) 40px}
   .track{height:auto!important}
   .pin{position:static;height:auto}
   .row{flex-direction:column;width:auto;height:auto;gap:16px;padding:0 var(--pad);transform:none!important}
   .row>*{width:100%;height:auto}
   .nexth{padding-top:60px}
-  .contact{padding:130px var(--pad) 100px}
+  .contact{padding:220px var(--pad) 100px}
   .contact .cols{grid-template-columns:1fr;gap:60px}
-  footer{grid-template-columns:1fr 1fr}
-  footer>:first-child{grid-column:1/-1}
+  footer{grid-template-columns:1fr;gap:44px}
   form input,form textarea{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.up{opacity:1;transform:none}}
@@ -266,6 +277,8 @@ footer p a,.stack a{display:block}
 <script>
 const $ = (s, r = document) => r.querySelector(s);
 const work = (id) => WORKS.find((w) => w.id === id);
+const native = CSS.supports("animation-timeline: view()");
+const touch = matchMedia("(hover: none)").matches;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // уменьшенные копии отдаёт только сервер Framer; свои файлы берутся как есть
@@ -332,7 +345,7 @@ function slide() {
 /* фон карточек и обложка едут медленнее прокрутки */
 function drift() {
   slide();
-  if (calm) return;
+  if (calm || native || touch) return;
   document.querySelectorAll(".card").forEach((c) => {
     const t = c.getBoundingClientRect().top;
     if (Math.abs(t) < innerHeight * 1.3) c.firstElementChild.style.transform = `translate3d(0,${-t * .23}px,0)`;
@@ -387,6 +400,8 @@ function render() {
     const swap = () => { const s = v.dataset.spare; if (s) { v.dataset.spare = ""; v.src = s; v.play().catch(() => {}); } };
     v.addEventListener("loadedmetadata", () => { if (!v.videoWidth) return swap(); v.style.aspectRatio = v.videoWidth + "/" + v.videoHeight; measure(); });
     v.addEventListener("error", swap);
+    // на телефоне размытый фон берёт один кадр видео, чтобы не грузить процессор
+    if (!wide.matches && v.closest(".bg")) v.addEventListener("timeupdate", () => { v.pause(); seen.unobserve(v); }, { once: true });
     seen.observe(v);
   });
   measure();
